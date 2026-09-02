@@ -1,0 +1,9 @@
+# YOLOv8 dataset config
+path: ../datasets/processed
+train: images/train
+val: images/val
+
+names:
+  0: scratch
+  1: dent
+  2: crack
