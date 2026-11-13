@@ -1,8 +1,19 @@
 require("dotenv").config();
 const app = require("./src/app");
+const { connectDB } = require("./src/config/db");
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`AQDS backend running on port ${PORT}`);
-});
+async function startServer() {
+  try {
+    await connectDB();
+    app.listen(PORT, () => {
+      console.log(`[AQDS Backend] Running on http://localhost:${PORT}`);
+    });
+  } catch (error) {
+    console.error("[AQDS Backend] Failed to start:", error);
+    process.exit(1);
+  }
+}
+
+startServer();

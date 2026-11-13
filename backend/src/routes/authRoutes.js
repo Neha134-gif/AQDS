@@ -1,7 +1,11 @@
 const express = require("express");
 const router = express.Router();
+const authController = require("../controllers/authController");
+const { authenticate } = require("../middleware/auth");
 
-// POST /api/auth/signup
-// POST /api/auth/login
+router.post("/register", authController.register);
+router.post("/signup", authController.register); // alias for backwards compatibility
+router.post("/login", authController.login);
+router.get("/me", authenticate, authController.getMe);
 
 module.exports = router;

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { analyticsService } from "../services/api";
 import {
   Activity,
   AlertTriangle,
@@ -27,23 +28,23 @@ import { motion } from "framer-motion";
 const overviewStats = [
   {
     title: "Total Inspections",
-    value: "24",
-    change: "+8 this month",
+    value: "0",
+    change: "Live from database",
     icon: ClipboardCheck,
     iconBg: "bg-[#6C4FD2]/10",
     iconColor: "text-[#6C4FD2]",
   },
   {
     title: "Defects Detected",
-    value: "17",
-    change: "Across recent inspections",
+    value: "0",
+    change: "Across all inspections",
     icon: AlertTriangle,
     iconBg: "bg-[#C24A4A]/10",
     iconColor: "text-[#C24A4A]",
   },
   {
     title: "Pending Review",
-    value: "4",
+    value: "0",
     change: "Awaiting human review",
     icon: Clock3,
     iconBg: "bg-[#D98A3D]/10",
@@ -51,7 +52,7 @@ const overviewStats = [
   },
   {
     title: "Reviewed",
-    value: "20",
+    value: "0",
     change: "Human-reviewed inspections",
     icon: CheckCircle2,
     iconBg: "bg-[#1FA9A3]/10",
@@ -153,6 +154,28 @@ function StatusBadge({ status }) {
 
 export default function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [stats, setStats] = useState(overviewStats);
+  const [inspections, setInspections] = useState([]);
+
+  useEffect(() => {
+    analyticsService.getDashboardStats().then((data) => {
+      if (Array.isArray(data) && data.length) {
+        setStats((prev) =>
+          prev.map((item, idx) => ({
+            ...item,
+            value: data[idx]?.value !== undefined ? data[idx].value : "0",
+            change: data[idx]?.change || item.change,
+          }))
+        );
+      }
+    });
+
+    analyticsService.getRecentInspections().then((data) => {
+      if (Array.isArray(data)) {
+        setInspections(data);
+      }
+    });
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#FAFAFC] text-[#1F2340]">
@@ -500,7 +523,7 @@ export default function Dashboard() {
 
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
-            {overviewStats.map((stat, index) => {
+            {stats.map((stat, index) => {
               const Icon = stat.icon;
 
               return (
@@ -636,7 +659,14 @@ export default function Dashboard() {
 
                   <tbody>
 
-                    {recentInspections.map((inspection) => (
+                    {inspections.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" className="px-6 py-10 text-center text-xs text-[#9995A4]">
+                          No inspections recorded in database. Upload a PCB image to begin.
+                        </td>
+                      </tr>
+                    ) : (
+                      inspections.map((inspection) => (
 
                       <tr
                         key={inspection.id}
@@ -709,7 +739,7 @@ export default function Dashboard() {
 
                       </tr>
 
-                    ))}
+                    )))}
 
                   </tbody>
 
@@ -722,7 +752,12 @@ export default function Dashboard() {
 
               <div className="divide-y divide-[#F0EDF4] md:hidden">
 
-                {recentInspections.map((inspection) => (
+                {inspections.length === 0 ? (
+                  <div className="px-5 py-8 text-center text-xs text-[#9995A4]">
+                    No inspections recorded yet.
+                  </div>
+                ) : (
+                  inspections.map((inspection) => (
 
                   <div
                     key={inspection.id}
@@ -775,7 +810,7 @@ export default function Dashboard() {
 
                   </div>
 
-                ))}
+                )))}
 
               </div>
 

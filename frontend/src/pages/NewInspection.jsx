@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { inspectionService } from "../services/api";
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,6 +24,8 @@ export default function NewInspection() {
   const [storedFileName, setStoredFileName] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isInspecting, setIsInspecting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
 
   // =========================================================
@@ -202,21 +205,71 @@ export default function NewInspection() {
   // RUN INSPECTION
   // =========================================================
 
-  const handleRunInspection = () => {
-    const imageUrl = localStorage.getItem("aqds_pcb_image");
-    const fileName = localStorage.getItem("aqds_pcb_filename");
+  const handleRunInspection = async () => {
+    const imageUrl = previewUrl || localStorage.getItem("aqds_pcb_image");
+    const fileName = selectedFile?.name || storedFileName || "PCB_Board.jpg";
 
-    if (!imageUrl) {
+    if (!imageUrl && !selectedFile) {
       setError("Please upload a PCB image before starting inspection.");
       return;
     }
 
-    navigate("/inspection/result", {
-      state: {
-        imageUrl,
-        fileName: fileName || "PCB_Board.jpg",
-      },
-    });
+    setIsInspecting(true);
+    setError("");
+    setUploadProgress(10);
+
+    try {
+      let fileToUpload = selectedFile;
+      if (!fileToUpload && imageUrl && imageUrl.startsWith("data:")) {
+        try {
+          const arr = imageUrl.split(",");
+          const mime = arr[0].match(/:(.*?);/)[1];
+          const bstr = atob(arr[1]);
+          let n = bstr.length;
+          const u8arr = new Uint8Array(n);
+          while (n--) {
+            u8arr[n] = bstr.charCodeAt(n);
+          }
+          fileToUpload = new File([u8arr], fileName || "PCB_Board.jpg", { type: mime });
+        } catch (e) {
+          console.warn("Could not reconstruct File from base64:", e);
+        }
+      }
+
+      if (!fileToUpload) {
+        setError("Please choose or drag-and-drop a PCB image file.");
+        setIsInspecting(false);
+        return;
+      }
+
+      const result = await inspectionService.uploadInspection(fileToUpload, (pct) => {
+        setUploadProgress(Math.max(10, Math.min(95, pct)));
+      });
+
+      setUploadProgress(100);
+
+      navigate("/inspection/result", {
+        state: {
+          inspection: result,
+          inspectionId: result.inspectionId || result.id,
+          imageUrl: result.imageUrl?.startsWith("http")
+            ? result.imageUrl
+            : (result.imageUrl?.startsWith("/uploads") ? `http://localhost:5000${result.imageUrl}` : imageUrl),
+          fileName: result.fileName || fileName,
+          findings: result.findings || [],
+          cascadeResult: result.cascadeResult,
+          status: result.status,
+          verdict: result.verdict,
+          modelVersion: result.modelVersion,
+          latencyMs: result.latencyMs,
+        },
+      });
+    } catch (err) {
+      console.error("Inspection error:", err);
+      setError(err.response?.data?.message || err.message || "Failed to complete inspection. Please try again.");
+    } finally {
+      setIsInspecting(false);
+    }
   };
 
   // =========================================================
@@ -618,22 +671,39 @@ export default function NewInspection() {
 
                   <div className="mt-auto pt-6">
 
+                    {isInspecting && (
+                      <div className="mb-4">
+                        <div className="mb-1 flex items-center justify-between text-xs font-semibold text-[#6C4FD2]">
+                          <span>Processing Inspection & Cascade Engine...</span>
+                          <span>{uploadProgress}%</span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E9E6F0]">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#6C4FD2] to-[#1FA9A3] transition-all duration-300"
+                            style={{ width: `${uploadProgress}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       onClick={handleRunInspection}
-                      disabled={isSaving}
+                      disabled={isSaving || isInspecting}
                       className={`group flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#6C4FD2]/20 transition-all ${
-                        isSaving
+                        isSaving || isInspecting
                           ? "cursor-not-allowed bg-[#A99AE3]"
                           : "cursor-pointer bg-[#6C4FD2] hover:-translate-y-0.5 hover:bg-[#5B3FC0] hover:shadow-xl"
                       }`}
                     >
 
-                      {isSaving
+                      {isInspecting
+                        ? "Inspecting PCB..."
+                        : isSaving
                         ? "Saving image..."
                         : "Run Inspection"}
 
-                      {!isSaving && (
+                      {!isSaving && !isInspecting && (
                         <ArrowRight
                           size={17}
                           className="transition-transform group-hover:translate-x-1"

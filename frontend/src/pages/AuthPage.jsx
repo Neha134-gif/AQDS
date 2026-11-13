@@ -13,19 +13,43 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { authService } from "../services/api";
+
 export default function AuthPage() {
   const navigate = useNavigate();
   const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e) => {
-  e.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
 
-  // For now, form submission is treated as successful.
-  // Real authentication/backend will be connected later.
-  navigate("/dashboard");
-};
+    try {
+      if (isLogin) {
+        await authService.login(email, password);
+      } else {
+        if (password !== confirmPassword) {
+          setError("Passwords do not match");
+          setLoading(false);
+          return;
+        }
+        await authService.register(name, email, password);
+      }
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || "Authentication failed");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F5F2FB]">
@@ -304,6 +328,12 @@ export default function AuthPage() {
 
             {/* ================= FORM ================= */}
 
+            {error && (
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-600">
+                {error}
+              </div>
+            )}
+
             <AnimatePresence mode="wait">
 
               <motion.form
@@ -335,6 +365,8 @@ export default function AuthPage() {
                       <input
                         type="text"
                         placeholder="Enter your name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
                         required
                         className="h-12 w-full rounded-xl border border-[#DDD9E5] bg-white pl-11 pr-4 text-sm text-[#1B1B2E] outline-none transition-all placeholder:text-[#AAA6B3] focus:border-[#6C4FD2] focus:ring-4 focus:ring-[#6C4FD2]/10"
                       />
@@ -363,6 +395,8 @@ export default function AuthPage() {
                     <input
                       type="email"
                       placeholder="you@company.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
                       required
                       className="h-12 w-full rounded-xl border border-[#DDD9E5] bg-white pl-11 pr-4 text-sm text-[#1B1B2E] outline-none transition-all placeholder:text-[#AAA6B3] focus:border-[#6C4FD2] focus:ring-4 focus:ring-[#6C4FD2]/10"
                     />
@@ -404,6 +438,8 @@ export default function AuthPage() {
                     <input
                       type={showPassword ? "text" : "password"}
                       placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
                       required
                       className="h-12 w-full rounded-xl border border-[#DDD9E5] bg-white pl-11 pr-12 text-sm text-[#1B1B2E] outline-none transition-all placeholder:text-[#AAA6B3] focus:border-[#6C4FD2] focus:ring-4 focus:ring-[#6C4FD2]/10"
                     />
@@ -448,6 +484,8 @@ export default function AuthPage() {
                             : "password"
                         }
                         placeholder="Confirm your password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
                         required
                         className="h-12 w-full rounded-xl border border-[#DDD9E5] bg-white pl-11 pr-12 text-sm text-[#1B1B2E] outline-none transition-all placeholder:text-[#AAA6B3] focus:border-[#6C4FD2] focus:ring-4 focus:ring-[#6C4FD2]/10"
                       />
@@ -496,12 +534,13 @@ export default function AuthPage() {
 
                 <button
                   type="submit"
-                  className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#6C4FD2] text-sm font-bold text-white shadow-lg shadow-[#6C4FD2]/20 transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#5B3FC0] hover:shadow-xl"
+                  disabled={loading}
+                  className="group flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#6C4FD2] text-sm font-bold text-white shadow-lg shadow-[#6C4FD2]/20 transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#5B3FC0] hover:shadow-xl disabled:opacity-50"
                 >
 
-                  {isLogin
-                    ? "Log in to AQDS"
-                    : "Create AQDS account"}
+                  {loading
+                    ? (isLogin ? "Signing in..." : "Creating account...")
+                    : (isLogin ? "Log in to AQDS" : "Create AQDS account")}
 
                   <ArrowRight
                     size={17}

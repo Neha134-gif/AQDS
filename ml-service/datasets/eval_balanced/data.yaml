@@ -1,0 +1,12 @@
+path: /content/datasets/eval_balanced
+train: images/test
+val: images/test
+test: images/test
+
+names:
+  0: open
+  1: short
+  2: mousebite
+  3: spur
+  4: spurious_copper
+  5: pin_hole

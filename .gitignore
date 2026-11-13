@@ -9,16 +9,27 @@ __pycache__/
 *.pyc
 venv/
 .venv/
+.pytest_cache/
+*.db
+*.sqlite
+*.sqlite3
 
 # ML model weights / large datasets
 *.pt
 *.pth
+*.onnx
 ml/datasets/raw/*
 !ml/datasets/raw/.gitkeep
 ml/datasets/processed/*
 !ml/datasets/processed/.gitkeep
 ml/models/*
 !ml/models/.gitkeep
+ml-service/models/*
+!ml-service/models/.gitkeep
+
+# Uploads
+backend/uploads/*
+!backend/uploads/.gitkeep
 
 # OS / editor
 .DS_Store

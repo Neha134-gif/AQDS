@@ -1,419 +1,179 @@
 # AQDS — Agentic Quality Detection System
 
-AQDS (Agentic Quality Detection System) is an AI-powered, web-based quality inspection system focused on PCB inspection.
-
-Users can upload a PCB image through a browser and receive an AI-assisted inspection result containing detected quality issues, severity information, confidence, and a final inspection decision. The system also includes a human-in-the-loop review workflow so that human corrections can be recorded and later used for model improvement.
+AQDS (Agentic Quality Detection System) is an industrial, AI-assisted quality inspection platform for printed circuit boards (PCBs). It combines edge-speed YOLO ONNX object detection with Google Gemini Vision LLM verification in a cascade routing architecture, supported by a human-in-the-loop review workflow.
 
 ---
 
-## The Problem
+## 1. Project Architecture
 
-Manual quality inspection can be slow, inconsistent, and difficult to scale.
-
-Existing industrial inspection solutions can require specialized hardware, infrastructure, and setup, which can make them difficult to adopt for small and medium-sized manufacturers.
-
-AQDS aims to provide a simpler, browser-based inspection workflow for PCB quality analysis.
-
----
-
-## What AQDS Does
-
-1. A user uploads a PCB image through the AQDS web application.
-2. An **Image Validation Agent** checks whether the image is clear, well-lit, and suitable for inspection.
-3. A valid image is processed through an **agentic inspection pipeline**:
-   - **Vision/Detection Agent** — detects potential defects
-   - **Analysis Agent** — classifies detected defects
-   - **Severity Assessment Agent** — evaluates defect severity
-   - **Confidence & Validation Agent** — validates prediction confidence
-   - **Decision Agent** — generates the final Accept/Reject decision
-4. The system generates an inspection result containing:
-   - Final verdict
-   - Detected findings
-   - Defect type
-   - Severity
-   - Confidence
-   - Annotated inspection image
-5. A human inspector can review the AI-generated findings and provide corrections.
-6. Inspection results and human feedback can later be used to build a verified dataset and improve the defect-detection model.
-
----
-
-## Core Features
-
-### PCB Image Inspection
-Upload a PCB image directly from a browser and start an AI-assisted inspection workflow.
-
-### Image Validation
-Poor-quality or unsuitable images can be rejected before entering the main inspection pipeline.
-
-### Agentic Inspection Pipeline
-The system separates inspection into multiple specialized stages for detection, analysis, severity assessment, confidence validation, and final decision-making.
-
-### Human-in-the-Loop Review
-Human inspectors can confirm AI findings, mark findings as incorrect, add comments, and provide a final inspection decision.
-
-### Inspection History
-Inspection records are designed to be stored and retrieved so users can review previous inspections.
-
-### Analytics
-The dashboard is designed to provide inspection activity and defect-related insights.
-
-### Continuous Improvement
-Human-verified inspection results can become part of the dataset used for future model refinement.
-
----
-
-## Frontend Progress
-
-The frontend currently contains a functional prototype of the main AQDS user journey.
-
-### Completed
-- Landing page
-- AQDS design system and UI
-- Login / Sign-up interface
-- Dashboard
-- New Inspection page
-- PCB image upload
-- Image preview
-- Browser-side image persistence for prototype purposes
-- Inspection Result page
-- Human Review / Feedback flow
-- Navigation between the main inspection screens
-- Responsive SaaS-style dashboard interface
-
-### Current Frontend Flow
+The system is organized into three completely separated, independently runnable and testable modules:
 
 ```text
-Landing Page
-      ↓
-Login / Sign Up
-      ↓
-Dashboard
-      ↓
-New Inspection
-      ↓
-PCB Image Upload
-      ↓
-Inspection Result
-      ↓
-Human Review
-      ↓
-Review Submission
-```
-
-### Current Prototype Limitation
-
-The current frontend prototype uses mock inspection findings and browser `localStorage` for temporary persistence.
-
-Real backend APIs, database persistence, authentication, and ML-generated inspection results will replace these prototype implementations during integration.
-
----
-
-## Backend & AI Integration
-
-The frontend is being developed in parallel with the backend and AI/ML components.
-
-The integration follows the API contracts defined in:
-
-```text
-api_contracts.md
-```
-
-The API contract document acts as the shared reference between the frontend, backend, and ML components.
-
-The planned integration flow is:
-
-```text
-Frontend
-   ↓
-Upload PCB Image
-   ↓
-Backend API
-   ↓
-Image Validation
-   ↓
-AI / Agent Pipeline
-   ↓
-ML / Computer Vision
-   ↓
-Inspection Result
-   ↓
-Frontend Result Page
-   ↓
-Human Review
-   ↓
-Feedback API
-   ↓
-Database
+AQDS/
+│
+├── frontend/                     # React + Vite + Tailwind CSS
+│   ├── src/
+│   │   ├── components/           # Modular UI components
+│   │   ├── pages/                # Auth, Dashboard, Inspection, Results, Reviews
+│   │   ├── services/             # api.js client (with offline mock fallback)
+│   │   └── App.jsx
+│   ├── index.html
+│   ├── package.json
+│   ├── .env.example
+│   └── README.md
+│
+├── backend/                      # Node.js + Express + MongoDB
+│   ├── src/
+│   │   ├── config/               # Database connection (with in-memory fallback)
+│   │   ├── controllers/          # Auth, Products, Inspections, Reviews, Analytics, Reports
+│   │   ├── routes/               # Clean Express REST routers
+│   │   ├── models/               # User, Product, Inspection, Review schemas
+│   │   ├── middleware/           # JWT auth, Multer upload, centralized errorHandler
+│   │   ├── services/             # mlClientService, geminiService, cascadeEngine
+│   │   └── app.js
+│   ├── tests/                    # Comprehensive Node test suite (node --test)
+│   ├── server.js
+│   ├── .env.example
+│   ├── package.json
+│   └── README.md
+│
+├── ml-service/                   # Python FastAPI Inference Service
+│   ├── models/                   # ONNX weights (e.g. best.onnx)
+│   ├── predict.py                # Aditya's DefectDetector implementation
+│   ├── main.py                   # FastAPI service with lifespan model loading
+│   ├── eval_image_level.py       # Image-level evaluation & benchmarking
+│   ├── tests/                    # Pytest inference tests
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── README.md
+│
+├── docs/                         # Architecture diagrams & API contracts
+│   └── api_contracts.md
+├── docker-compose.yml            # Multi-container deployment
+└── README.md
 ```
 
 ---
 
-## Inspection Pipeline
+## 2. Cascade Decision Engine (YOLO + Gemini)
+
+AQDS implements a two-stage cascade routing strategy to achieve high throughput and low false alarm rates:
 
 ```text
-PCB Image
-    ↓
-Image Validation
-    ↓
-Vision / Detection
-    ↓
-Defect Analysis
-    ↓
-Severity Assessment
-    ↓
-Confidence Validation
-    ↓
-Final Decision
-    ↓
-Human Review
-    ↓
-Verified Feedback
-    ↓
-Future Model Improvement
+Uploaded Image
+      │
+      ▼
+YOLO ONNX Inference (CPU ~180ms)
+      │
+      ├───────────────────────┬────────────────────────┐
+      ▼                       ▼                        ▼
+Case 1: No detections   Case 2: Any conf >= 0.80  Case 3: All conf < 0.80
+      │                       │                        │
+      ▼                       ▼                        ▼
+  PASS Verdict           FAIL Verdict             Gemini Vision Verification
+(Fast-path pass)       (Fast-path reject)              │
+                                                       ├───────────────┬───────────────┐
+                                                       ▼               ▼               ▼
+                                                   Confirmed      Not Confirmed     Timeout/Error
+                                                       │               │               │
+                                                       ▼               ▼               ▼
+                                                     FAIL            PASS        HUMAN_REVIEW
+                                                                                  (Failsafe)
 ```
 
----
-
-## Why It's Different
-
-### Agentic Inspection Pipeline
-AQDS uses multiple specialized inspection stages for detection, analysis, severity assessment, validation, and decision-making.
-
-### Image Validation Gate
-Images that do not meet the required quality criteria can be filtered before further analysis.
-
-### Human-in-the-Loop Learning
-Human inspectors can correct AI-generated results. These corrections can later contribute to a verified dataset for model improvement.
-
-### Browser-Based Workflow
-The planned workflow is accessible through a web application without requiring specialized inspection hardware on the user side.
-
-### Designed for Small and Medium Manufacturers
-AQDS focuses on providing a simpler and more accessible inspection workflow compared with complex industrial inspection setups.
+- **Threshold**: Default $H = 0.80$ (configurable in environment or per-product rules).
+- **Target Gemini Call Rate**: $\sim 5-9\%$ of inspections.
+- **Fail-Safe Principle**: Inconclusive or failing Gemini calls never silently convert to PASS; they are routed to `HUMAN_REVIEW`.
 
 ---
 
-## Tech Stack
+## 3. Independent Module Setup & Execution
 
-| Layer | Technology |
-|---|---|
-| Frontend | React.js, Tailwind CSS, React Router |
-| UI / Animation | Framer Motion, Lucide React |
-| Backend | Node.js, Express.js |
-| Database | MongoDB Atlas |
-| AI / Vision | Google Gemini Vision API |
-| Computer Vision | OpenCV |
-| ML | YOLOv8 |
-| Authentication | JWT, bcrypt |
-| Frontend Deployment | GitHub Pages |
-| Backend Deployment | Render |
-| Database Hosting | MongoDB Atlas |
+Each module can be developed, tested, and run completely independently.
 
----
+### Module 1: ML Inference Service (`ml-service/`)
 
-## Dataset & Model Plan
-
-### Stage 1 — Baseline
-Train and evaluate a baseline YOLOv8 model using the DeepPCB public dataset.
-
-### Stage 2 — Generalization
-Evaluate and improve the model using DeepPCB together with additional relevant public PCB datasets.
-
-### Stage 3 — AQDS-Specific Refinement
-Use human-verified inspection data collected through the AQDS feedback loop to build a more specialized defect-detection dataset and refine the model.
-
----
-
-## Project Architecture
-
-```text
-                    ┌─────────────────────┐
-                    │     AQDS Frontend   │
-                    │   React + Tailwind  │
-                    └──────────┬──────────┘
-                               │
-                               ↓
-                    ┌─────────────────────┐
-                    │     Backend API     │
-                    │   Node + Express    │
-                    └──────────┬──────────┘
-                               │
-                ┌──────────────┼──────────────┐
-                ↓              ↓              ↓
-        Image Validation   AI Pipeline     Database
-                │              │              │
-                │              ↓              │
-                │       ┌──────────────┐       │
-                │       │ Gemini / ML  │       │
-                │       │   Models     │       │
-                │       └──────┬───────┘       │
-                │              │               │
-                └──────────────┼───────────────┘
-                               ↓
-                       Inspection Result
-                               ↓
-                        Human Review
-                               ↓
-                           Feedback
-                               ↓
-                    Future Model Refinement
-```
-
----
-
-## Team
-
-| Member | Role |
-|---|---|
-| Member 1 | Backend + AI Integration — Gemini API, agent orchestration, prompt engineering, decision logic |
-| Member 2 | ML / Computer Vision — datasets, annotation, YOLOv8 training, evaluation |
-| Member 3 | Frontend + Project Lead — UI, system architecture, UX, testing, integration, documentation |
-
----
-
-## API Contracts
-
-The shared API contract is maintained separately so frontend, backend, and ML development can happen in parallel.
-
-See:
-
-```text
-api_contracts.md
-```
-
-The contract currently covers:
-- Authentication
-- Image inspection
-- Inspection history
-- Inspection details
-- Human feedback
-- Dashboard summary
-- Analytics
-
-Whenever an endpoint or response structure changes, `api_contracts.md` should be updated as well.
-
----
-
-## Getting Started
-
-### Clone the Repository
+Runs on port `8000`. Loads the ONNX detector once at startup.
 
 ```bash
-git clone <repo-url>
-cd AQDS
+# 1. Navigate and install dependencies
+cd ml-service
+pip install -r requirements.txt
+
+# 2. Configure environment
+cp .env.example .env
+
+# 3. Run automated tests
+python -m pytest tests/test_inference.py
+
+# 4. Start the inference service
+python main.py
 ```
 
-### Frontend Setup
+### Module 2: Backend Service (`backend/`)
+
+Runs on port `5000`. Connects to MongoDB, or automatically boots an in-memory instance if external MongoDB is unavailable.
 
 ```bash
-cd frontend
+# 1. Navigate and install dependencies
+cd backend
 npm install
+
+# 2. Configure environment
+cp .env.example .env
+
+# 3. Run comprehensive automated test suite
+npm test
+
+# 4. Start the backend
 npm run dev
 ```
 
-### Backend Setup
+### Module 3: Frontend Web Client (`frontend/`)
 
-Backend setup instructions will be added when the backend structure is integrated into the repository.
+Runs on port `5173`. Has built-in offline mock fallback so UI development proceeds without requiring backend or ML.
 
-### Environment Variables
+```bash
+# 1. Navigate and install dependencies
+cd frontend
+npm install
 
-Do not commit API keys, database credentials, JWT secrets, or other sensitive values.
+# 2. Configure environment
+cp .env.example .env
 
-Use a local `.env` file for development and add it to `.gitignore`.
+# 3. Build verification
+npm run build
 
-An `.env.example` file should be provided when the backend integration is finalized.
-
----
-
-## Roadmap
-
-The project is being developed in approximately 6 phases over 18–20 weeks.
-
-### Phase 1 — Planning & Setup
-- Project definition
-- System architecture
-- Dataset research
-- Technology selection
-- API contract definition
-
-### Phase 2 — Core Development
-- Frontend application
-- Backend API
-- Authentication
-- Initial Gemini-based inspection pipeline
-- Baseline ML model development
-
-### Phase 3 — Image Validation & Results Pipeline
-- Image validation
-- Inspection processing
-- ML inference
-- Result generation
-- Annotated image generation
-
-### Phase 4 — Feedback Loop & Analytics
-- Human review
-- Feedback persistence
-- Inspection history
-- Analytics dashboard
-- Verified inspection dataset
-
-### Phase 5 — Self-Learning & Model Refinement
-- Human-verified dataset expansion
-- Model retraining
-- Model evaluation
-- Defect-detection refinement
-
-### Phase 6 — Testing, Deployment & Documentation
-- End-to-end testing
-- API testing
-- Frontend/Backend integration testing
-- Deployment
-- Documentation
-- Final project demonstration
+# 4. Start development server
+npm run dev
+```
 
 ---
 
-## Current Status
+## 4. End-to-End Orchestration via Docker Compose
 
-🚧 **Active Development — Phase 2**
+To run the entire system with MongoDB, ML service, Node.js backend, and Frontend:
 
-### Completed
-- AQDS landing page
-- Authentication UI
-- Dashboard UI
-- PCB image upload workflow
-- Inspection result interface
-- Human review interface
-- Frontend navigation and user flow
-- Shared API contract
+```bash
+docker compose up --build
+```
 
-### In Progress
-- Inspection History
-- Dashboard data integration
-- Analytics
-- Feedback page
-- Settings
-- Backend API integration
-- Authentication backend
-- Database integration
-- AI/ML inspection pipeline integration
-
-### Upcoming
-- Image validation pipeline
-- Real ML inference
-- Annotated inspection results
-- Persistent human feedback
-- Model refinement using verified data
-- End-to-end testing
-- Deployment
+- Frontend: `http://localhost:3000`
+- Backend API: `http://localhost:5000`
+- ML Service: `http://localhost:8000`
+- MongoDB: `mongodb://localhost:27017`
 
 ---
 
-## Project Status
+## 5. Security & Training Data Isolation
 
-AQDS is currently an active development project.
+1. **Training Data Isolation**: Human reviews and corrections submitted through `/api/inspections/:id/review` are stored with `verifiedForTraining: false`. Unverified human inputs are strictly isolated from automated retraining pipelines.
+2. **Environment Variable Protection**: Secrets, JWT keys, and Gemini API keys are read strictly from environment variables and never committed to source control.
+3. **Upload Validation**: Multer strictly validates image MIME types (`image/jpeg`, `image/png`) and restricts file size to 10 MB.
+4. **Password Security**: Passwords are automatically hashed with bcrypt (`10` salt rounds) and omitted from API responses.
 
-The frontend prototype and core user journey are being developed in parallel with backend, AI integration, and ML model development.
+---
 
-The system is not yet production-ready, and inspection results shown in the current frontend prototype may use mock data until the backend and ML pipeline are integrated.
+## 6. API Documentation
+
+Detailed request/response JSON contracts for all endpoints are documented in [docs/api_contracts.md](docs/api_contracts.md).
